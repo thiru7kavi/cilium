@@ -345,6 +345,22 @@ func testUpsertIPSecEndpointOut(t *testing.T, family string) {
 	require.Equal(t, 0, state.ReplayWindow)
 	require.Equal(t, state.Mark, encryptionMark)
 
+	// Confirm state for new key was also created with expected keys.
+	getState.Spi |= newKeySPIOffset
+	state := tnl.MustXfrmStateGet(t, ns, getState)
+	require.NotNil(t, state)
+
+	require.Nil(t, state.Aead)
+	require.NotNil(t, state.Auth)
+	require.Equal(t, "hmac(sha256)", state.Auth.Name)
+	require.Equal(t, derivedAuthKey, state.Auth.Key)
+	require.NotNil(t, state.Crypt)
+	require.Equal(t, "cbc(aes)", state.Crypt.Name)
+	require.Equal(t, derivedCryptKey, state.Crypt.Key)
+	// ESN bit is not set, so ReplayWindow should be 0
+	require.Equal(t, 0, state.ReplayWindow)
+	require.Equal(t, state.Mark, encryptionMark)
+
 	tmpls := []netlink.XfrmPolicyTmpl{
 		{
 			Src:   local.IP,
@@ -560,6 +576,21 @@ func testUpsertIPSecEndpointIn(t *testing.T, family string) {
 	require.NotNil(t, state.Crypt)
 	require.Equal(t, "cbc(aes)", state.Crypt.Name)
 	derivedCryptKey := computeNodeIPsecKey(cryptKey, remote.IP, local.IP, []byte(remoteBootID), []byte(localBootID))
+	require.Equal(t, derivedCryptKey, state.Crypt.Key)
+	// ESN bit is not set, so ReplayWindow should be 0
+	require.Equal(t, 0, state.ReplayWindow)
+
+	// Confirm state with new key was also created with expected keys.
+	getState |= newKeySPIOffset
+	state := tnl.MustXfrmStateGet(t, ns, getState)
+	require.NotNil(t, state)
+
+	require.Nil(t, state.Aead)
+	require.NotNil(t, state.Auth)
+	require.Equal(t, "hmac(sha256)", state.Auth.Name)
+	require.Equal(t, derivedAuthKey, state.Auth.Key)
+	require.NotNil(t, state.Crypt)
+	require.Equal(t, "cbc(aes)", state.Crypt.Name)
 	require.Equal(t, derivedCryptKey, state.Crypt.Key)
 	// ESN bit is not set, so ReplayWindow should be 0
 	require.Equal(t, 0, state.ReplayWindow)
